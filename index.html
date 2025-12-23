@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Складской отчет</title>
+    <style>
+        :root { --primary-color: #0088cc; --bg-color: #f0f2f5; --card-bg: #ffffff; }
+        body { font-family: -apple-system, sans-serif; background-color: var(--bg-color); margin: 0; padding: 10px; display: flex; justify-content: center; }
+        .app-card { width: 100%; max-width: 400px; background: var(--card-bg); border-radius: 15px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); box-sizing: border-box; }
+        h2 { text-align: center; color: var(--primary-color); margin-top: 0; }
+        .group { margin-bottom: 12px; }
+        label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 4px; color: #555; }
+        input { width: 100%; height: 45px; padding: 0 10px; font-size: 16px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; }
+        .result-box { background: #fdfdfd; border: 2px dashed #0088cc; border-radius: 10px; padding: 15px; text-align: center; margin: 15px 0; }
+        .total-val { font-size: 26px; font-weight: bold; color: #222; }
+        button { width: 100%; height: 50px; background: var(--primary-color); color: white; border: none; border-radius: 10px; font-size: 17px; font-weight: bold; cursor: pointer; }
+        button:disabled { background: #ccc; }
+    </style>
+</head>
+<body>
+
+<div class="app-card">
+    <h2>📦 Отчет по складу</h2>
+    
+    <div class="group">
+        <label>Дата</label>
+        <input type="date" id="date">
+    </div>
+
+    <div class="group">
+        <label>Остаток на начало</label>
+        <input type="number" id="balance" placeholder="0" inputmode="decimal">
+    </div>
+
+    <div class="group">
+        <label>Приход товара (+)</label>
+        <input type="number" id="goods" placeholder="0" inputmode="decimal">
+    </div>
+
+    <div class="group">
+        <label>Выгрузка (-)</label>
+        <input type="number" id="unloading" placeholder="0" inputmode="decimal">
+    </div>
+
+    <div class="result-box">
+        <div style="font-size: 12px; color: #888;">ИТОГОВЫЙ ОСТАТОК</div>
+        <div class="total-val" id="totalResult">0</div>
+    </div>
+
+    <button id="sendBtn" onclick="sendReport()">Отправить в Telegram</button>
+</div>
+
+<script>
+    document.getElementById('date').valueAsDate = new Date();
+
+    function calculate() {
+        const b = parseFloat(document.getElementById('balance').value) || 0;
+        const g = parseFloat(document.getElementById('goods').value) || 0;
+        const u = parseFloat(document.getElementById('unloading').value) || 0;
+        const total = b + g - u;
+        document.getElementById('totalResult').innerText = total.toLocaleString('ru-RU');
+        return { b, g, u, total };
+    }
+
+    document.querySelectorAll('input').forEach(i => i.addEventListener('input', calculate));
+
+    async function sendReport() {
+        const data = calculate();
+        const date = document.getElementById('date').value;
+        const btn = document.getElementById('sendBtn');
+        
+        const botToken = "8171844733:AAEf_3xH5VhOwjFcWUlmBGP0L3PJ___GIfU";
+        const chatId = "-5001813097";
+
+        const text = `📊 *ОТЧЕТ ПО СКЛАДУ*\n📅 *Дата:* ${date}\n━━━━━━━━━━━━\n💰 *Остаток:* ${data.b.toLocaleString('ru-RU')}\n📥 *Товар:* +${data.g.toLocaleString('ru-RU')}\n📤 *Выгрузка:* -${data.u.toLocaleString('ru-RU')}\n━━━━━━━━━━━━\n✅ *ИТОГО:* ${data.total.toLocaleString('ru-RU')}`;
+
+        btn.disabled = true;
+        btn.innerText = "Отправка...";
+
+        try {
+            const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    chat_id: chatId,
+                    text: text,
+                    parse_mode: 'Markdown'
+                })
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+                alert("✅ Отчет отправлен!");
+                document.getElementById('goods').value = '';
+                document.getElementById('unloading').value = '';
+                calculate();
+            } else {
+                alert("❌ Ошибка: " + result.description);
+            }
+        } catch (e) {
+            alert("❌ Ошибка сети");
+        } finally {
+            btn.disabled = false;
+            btn.innerText = "Отправить в Telegram";
+        }
+    }
+</script>
+
+</body>
+</html>
